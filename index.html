@@ -19,9 +19,9 @@
   #build { margin-top: 10px; font-weight: bold; }
   canvas { border: 1px solid #888; display: block; background: #fff; margin-top: 4px; }
   .hint { font-size: 12px; margin-top: 6px; }
-  #results, #loadres { font-size: 13px; border: 1px solid #ccc; padding: 6px; margin-top: 8px; background: #fafafa; }
-  #results table, #loadres table { border-collapse: collapse; margin-top: 4px; }
-  #results td, #results th, #loadres td, #loadres th { border: 1px solid #bbb; padding: 2px 6px; font-size: 12px; }
+  #results, #loadres, #clstab { font-size: 13px; border: 1px solid #ccc; padding: 6px; margin-top: 8px; background: #fafafa; }
+  #results table, #loadres table, #clstab table { border-collapse: collapse; margin-top: 4px; }
+  #results td, #results th, #loadres td, #loadres th, #clstab td, #clstab th { border: 1px solid #bbb; padding: 2px 6px; font-size: 12px; }
   #loadTest { display: block; margin-top: 6px; }
 </style>
 </head>
@@ -65,6 +65,9 @@
 
 <h3>Итоговая карта классификации: исходные значения объектов + масштабированные вектора весов нейронов (п. 5 задания)</h3>
 <canvas id="cvMap" width="1360" height="660"></canvas>
+
+<h3>Таблица классификации точек</h3>
+<div id="clstab"></div>
 
 <script>
 "use strict";
@@ -569,6 +572,42 @@ function renderLoad(st, c, pts, runs) {
     'Для устойчивых цифр используйте не меньше 100–200 прогонов.</div>';
 }
 
+/* ---------- таблица классификации ---------- */
+function renderClassTable() {
+  const el = document.getElementById('clstab');
+  if (!state.done || !state.pts.length) { el.innerHTML = ''; return; }
+  const res = state.algo;
+  const p = state.pts;
+  const isClassic = document.getElementById('c_algo').value === 'classic';
+  const algoName = isClassic ? 'классический «победитель забирает всё»' : 'с механизмом утомления';
+
+  /* фильтрация объектов по классам: сначала класс, внутри — порядок строк ввода */
+  const groups = [];
+  for (let m = 0; m < res.W.length; m++) groups.push([]);
+  p.forEach(function (pt, i) { groups[res.cluster[i]].push([i + 1, pt]); });
+
+  let rows = '';
+  const counts = [];
+  for (let m = 0; m < groups.length; m++) {
+    counts.push('класс ' + (m + 1) + ' — ' + groups[m].length);
+    if (!groups[m].length) {
+      rows += '<tr><td>' + (m + 1) + '</td><td colspan="2"><i>нейрон не обучился — объектов нет</i></td></tr>';
+      continue;
+    }
+    groups[m].forEach(function (rec) {
+      rows += '<tr><td>' + (m + 1) + '</td><td>' + rec[0] +
+              '</td><td>(' + rec[1][0] + '; ' + rec[1][1] + ')</td></tr>';
+    });
+  }
+
+  el.innerHTML =
+    '<b>Таблица классификации</b> — алгоритм: ' + algoName +
+    ' (по селекту «Показывать карту»)<br>' +
+    'Распределение объектов: ' + counts.join('; ') +
+    '<table><tr><th>Класс</th><th>№ строки</th><th>Исходный вектор (x₁; x₂)</th></tr>' +
+    rows + '</table>';
+}
+
 /* ---------- сборка ---------- */
 function build() {
   const pts = readPoints();
@@ -585,6 +624,7 @@ function build() {
   drawNorm();
   drawMap();
   renderResults(c, cl, fa);
+  renderClassTable();
   document.getElementById('loadres').innerHTML = '';
 }
 
@@ -593,7 +633,7 @@ document.getElementById('loadTest').onclick = loadTest;
 document.getElementById('c_algo').onchange = function () {
   if (!state.done) return;
   state.algo = (this.value === 'classic') ? state.classic : state.fatigue;
-  drawPoints(); drawNorm(); drawMap();
+  drawPoints(); drawNorm(); drawMap(); renderClassTable();
 };
 
 drawPoints();
